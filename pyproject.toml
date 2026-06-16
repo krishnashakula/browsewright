@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "browsewright"
+version = "0.1.0"
+description = "Give an LLM a URL and a goal — it drives a real browser, fills forms, and returns structured data. The browser that scripts itself."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "krishnashakula" }]
+keywords = [
+    "llm", "agent", "ai-agent", "browser-automation", "web-scraping",
+    "form-filling", "structured-extraction", "playwright", "mcp", "anthropic",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Internet :: WWW/HTTP :: Browsers",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "anthropic>=0.40.0",
+    "nodriver>=0.38",
+    "curl_cffi>=0.7.0",
+    "Pillow>=10.0.0",
+    "aiohttp>=3.9.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.27.2"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+bw = "browsewright.cli:main"
+bw-tasks = "browsewright.tasks_cli:main"
+bw-mcp = "browsewright.server:main"
+
+[project.urls]
+Homepage = "https://github.com/krishnashakula/browsewright"
+Repository = "https://github.com/krishnashakula/browsewright"
+Issues = "https://github.com/krishnashakula/browsewright/issues"
+
+[tool.setuptools]
+packages = ["browsewright"]
