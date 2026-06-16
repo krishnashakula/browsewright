@@ -8,11 +8,10 @@
 bot walls, and hands you structured data not raw HTML.**
 
 [![CI](https://github.com/krishnashakula/browsewright/actions/workflows/ci.yml/badge.svg)](https://github.com/krishnashakula/browsewright/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/browsewright?color=2563eb)](https://pypi.org/project/browsewright/)
+[![PyPI](https://img.shields.io/pypi/v/browsewright?color=2563eb&cacheSeconds=3600)](https://pypi.org/project/browsewright/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-orange)](https://github.com/krishnashakula/browsewright/pulls)
-[![Stars](https://img.shields.io/github/stars/krishnashakula/browsewright?style=social)](https://github.com/krishnashakula/browsewright)
 
 </div>
 
