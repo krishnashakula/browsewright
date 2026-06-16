@@ -5,7 +5,7 @@
 ### The browser that scripts itself.
 
 **Give an LLM a URL and a goal. It drives a real Chrome, fills out forms, gets past
-bot walls, and hands you structured data — not raw HTML.**
+bot walls, and hands you structured data not raw HTML.**
 
 [![PyPI](https://img.shields.io/pypi/v/browsewright?color=2563eb)](https://pypi.org/project/browsewright/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
