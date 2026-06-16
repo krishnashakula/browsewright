@@ -6,6 +6,7 @@ Usage (from the repo root, with the package installed via `pip install -e .`):
   python examples/batch_test.py           # run all 50
   python examples/batch_test.py --report  # print analysis of saved results
 """
+
 from __future__ import annotations
 
 import argparse
@@ -94,15 +95,23 @@ RESULTS_FILE = Path("batch_results.json")
 
 # ── Single-site runner ────────────────────────────────────────────────────────
 
+
 async def run_one(idx: int, url: str, goal: str) -> dict:
     """Run one site and return a flat record. search() returns a structured
     SearchResult, so tokens/stage come straight off it -- no log parsing."""
     t0 = time.time()
     record: dict = {
-        "idx": idx, "url": url, "goal": goal,
-        "result": "", "error": "", "log": "",
-        "elapsed_s": 0.0, "tokens_in": 0, "tokens_out": 0,
-        "shortcut": "", "success": False,
+        "idx": idx,
+        "url": url,
+        "goal": goal,
+        "result": "",
+        "error": "",
+        "log": "",
+        "elapsed_s": 0.0,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "shortcut": "",
+        "success": False,
     }
 
     # BaseException catches asyncio.CancelledError from Chrome crashes;
@@ -131,6 +140,7 @@ async def run_one(idx: int, url: str, goal: str) -> dict:
 
 # ── Batch runner ──────────────────────────────────────────────────────────────
 
+
 async def run_batch() -> None:
     results: list[dict] = []
 
@@ -147,7 +157,7 @@ async def run_batch() -> None:
             print(f"[batch] [{idx:02d}/50] SKIP: {url}")
             continue
 
-        print(f"\n{'#'*60}")
+        print(f"\n{'#' * 60}")
         print(f"[batch] [{idx:02d}/50] {url}")
         print(f"[batch] Goal: {goal}")
         print("#" * 60)
@@ -159,11 +169,17 @@ async def run_batch() -> None:
             raise
         except BaseException as exc:
             record = {
-                "idx": idx, "url": url, "goal": goal,
-                "result": "", "error": f"{type(exc).__name__}: {exc}",
-                "log": "", "elapsed_s": round(time.time() - t0, 1),
-                "tokens_in": 0, "tokens_out": 0,
-                "shortcut": "crash", "success": False,
+                "idx": idx,
+                "url": url,
+                "goal": goal,
+                "result": "",
+                "error": f"{type(exc).__name__}: {exc}",
+                "log": "",
+                "elapsed_s": round(time.time() - t0, 1),
+                "tokens_in": 0,
+                "tokens_out": 0,
+                "shortcut": "crash",
+                "success": False,
             }
             print(f"[batch] [{idx:02d}/50] CRASH: {exc}")
 
@@ -172,8 +188,8 @@ async def run_batch() -> None:
         with open(RESULTS_FILE, "w") as f:
             json.dump(results, f, indent=2, ensure_ascii=False)
 
-        status  = "OK  " if record["success"] else "FAIL"
-        tokens  = record["tokens_in"] + record["tokens_out"]
+        status = "OK  " if record["success"] else "FAIL"
+        tokens = record["tokens_in"] + record["tokens_out"]
         print(
             f"\n[batch] [{idx:02d}/50] {status} | "
             f"{record['elapsed_s']:.0f}s | "
@@ -189,8 +205,9 @@ async def run_batch() -> None:
 
 # ── Report / analysis ─────────────────────────────────────────────────────────
 
+
 def print_report(results: list[dict]) -> None:
-    ok   = [r for r in results if r["success"]]
+    ok = [r for r in results if r["success"]]
     fail = [r for r in results if not r["success"]]
 
     # Group by shortcut type
@@ -199,14 +216,18 @@ def print_report(results: list[dict]) -> None:
         by_shortcut.setdefault(r["shortcut"], []).append(r)
 
     total_tokens = sum(r["tokens_in"] + r["tokens_out"] for r in results)
-    avg_time     = sum(r["elapsed_s"] for r in results) / max(len(results), 1)
+    avg_time = sum(r["elapsed_s"] for r in results) / max(len(results), 1)
 
     print("\n" + "=" * 72)
     print(f"  Browsewright BATCH TEST — {len(results)} sites")
     print("=" * 72)
-    print(f"  Success : {len(ok)}/{len(results)}  ({100 * len(ok) // max(len(results),1)}%)")
+    print(
+        f"  Success : {len(ok)}/{len(results)}  ({100 * len(ok) // max(len(results), 1)}%)"
+    )
     print(f"  Failed  : {len(fail)}")
-    print(f"  Tokens  : {total_tokens:,} total  (~${total_tokens/1_000_000*0.80:.3f} @ Haiku pricing)")
+    print(
+        f"  Tokens  : {total_tokens:,} total  (~${total_tokens / 1_000_000 * 0.80:.3f} @ Haiku pricing)"
+    )
     print(f"  Avg time: {avg_time:.1f}s per site")
     print()
 
@@ -218,13 +239,10 @@ def print_report(results: list[dict]) -> None:
 
     # Per-site table
     print()
-    print(
-        f"  {'#':<4} {'URL':<42} {'Time':>6} {'Tokens':>7} "
-        f"{'Stage':<14} {'Status'}"
-    )
+    print(f"  {'#':<4} {'URL':<42} {'Time':>6} {'Tokens':>7} {'Stage':<14} {'Status'}")
     print("  " + "-" * 68)
     for r in sorted(results, key=lambda x: x["idx"]):
-        url_s  = r["url"][:40]
+        url_s = r["url"][:40]
         tokens = r["tokens_in"] + r["tokens_out"]
         status = "OK" if r["success"] else "FAIL"
         print(
@@ -257,11 +275,13 @@ def print_report(results: list[dict]) -> None:
 
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--report", action="store_true",
-        help="Print analysis of saved batch_results.json without running new tests"
+        "--report",
+        action="store_true",
+        help="Print analysis of saved batch_results.json without running new tests",
     )
     args = parser.parse_args()
 

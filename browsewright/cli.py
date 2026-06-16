@@ -9,6 +9,7 @@ Browsewright — Command-line interface.
 
 Also runnable without installation:  python -m browsewright ...
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,23 +38,35 @@ Examples:
   bw --list-personas
         """,
     )
-    parser.add_argument("url",  nargs="?", help="Target URL")
+    parser.add_argument("url", nargs="?", help="Target URL")
     parser.add_argument("goal", nargs="?", help="What to find or extract")
     parser.add_argument("--persona", help="Persona ID (creates new if omitted)")
-    parser.add_argument("--list-personas", action="store_true",
-                        help="List saved personas and exit")
-    parser.add_argument("--no-headless", action="store_true",
-                        help="Show the Chrome window (default: headless)")
-    parser.add_argument("--aggressive", action="store_true",
-                        help="Disable polite mode (ignore robots.txt, bypass CDN). "
-                             "Use only with authorization.")
-    parser.add_argument("--common-crawl", action="store_true",
-                        default=DEFAULT_USE_COMMON_CRAWL,
-                        help="Probe the Common Crawl archive first")
-    parser.add_argument("--verbose", action="store_true",
-                        help="Stream diagnostic logs during the run")
-    parser.add_argument("--json", action="store_true",
-                        help="Print the full result as JSON")
+    parser.add_argument(
+        "--list-personas", action="store_true", help="List saved personas and exit"
+    )
+    parser.add_argument(
+        "--no-headless",
+        action="store_true",
+        help="Show the Chrome window (default: headless)",
+    )
+    parser.add_argument(
+        "--aggressive",
+        action="store_true",
+        help="Disable polite mode (ignore robots.txt, bypass CDN). "
+        "Use only with authorization.",
+    )
+    parser.add_argument(
+        "--common-crawl",
+        action="store_true",
+        default=DEFAULT_USE_COMMON_CRAWL,
+        help="Probe the Common Crawl archive first",
+    )
+    parser.add_argument(
+        "--verbose", action="store_true", help="Stream diagnostic logs during the run"
+    )
+    parser.add_argument(
+        "--json", action="store_true", help="Print the full result as JSON"
+    )
 
     args = parser.parse_args()
 
@@ -73,16 +86,21 @@ Examples:
         parser.print_help()
         sys.exit(1)
 
-    res = asyncio.run(search(
-        args.url, args.goal, args.persona,
-        headless=not args.no_headless,
-        verbose=args.verbose,
-        polite=not args.aggressive,
-        use_common_crawl=args.common_crawl,
-    ))
+    res = asyncio.run(
+        search(
+            args.url,
+            args.goal,
+            args.persona,
+            headless=not args.no_headless,
+            verbose=args.verbose,
+            polite=not args.aggressive,
+            use_common_crawl=args.common_crawl,
+        )
+    )
 
     if args.json:
         import json
+
         print(json.dumps(res.to_dict(), indent=2, ensure_ascii=False))
         return
 

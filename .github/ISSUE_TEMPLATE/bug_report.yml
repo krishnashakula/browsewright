@@ -1,0 +1,49 @@
+name: 🐛 Bug report
+description: Something didn't extract, the browser misbehaved, or output was wrong.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you get instead?
+    validations:
+      required: true
+  - type: input
+    id: url-goal
+    attributes:
+      label: URL + goal
+      description: The `bw <url> <goal>` (or task) that reproduces it. Redact anything private.
+      placeholder: bw "https://example.com" "find the pricing"
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Which stage produced the result?
+      description: Shown in the result header / `res.stage`.
+      options: [api, browser, common_crawl, blocked, error, not sure]
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Browsewright version
+      placeholder: "0.1.0 (python -c 'import browsewright; print(browsewright.__version__)')"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS + Python version
+      placeholder: "Windows 11 / Python 3.12"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (run with --verbose)
+      description: Paste the relevant output. **Never paste your API key.**
+      render: shell
+    validations:
+      required: false

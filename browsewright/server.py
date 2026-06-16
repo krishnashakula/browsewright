@@ -19,6 +19,7 @@ Claude Desktop config (claude_desktop_config.json):
       }
     }
 """
+
 from __future__ import annotations
 
 from ._platform import suppress_pipe_errors
@@ -29,9 +30,9 @@ try:
 except ImportError as exc:  # pragma: no cover
     raise SystemExit(
         "The MCP server needs the 'mcp' package. Install with:\n"
-        "    pip install \"browsewright[mcp]\"\n"
+        '    pip install "browsewright[mcp]"\n'
         f"(import error: {exc})"
-    )
+    ) from exc
 
 mcp = FastMCP("browsewright")
 

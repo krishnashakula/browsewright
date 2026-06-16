@@ -12,14 +12,13 @@ Browsewright — the five product tasks, all built on one pipeline.
 Every task returns a plain dict (JSON-serializable) and optionally pushes a
 Slack alert. Schedule any of them with cron / n8n / the /loop skill.
 """
+
 from __future__ import annotations
 
 import asyncio
-from typing import Optional
 
 from .browser import BrowserSession
 from .config import DEFAULT_HEADLESS, DEFAULT_POLITE
-from .fetch import fetch_text
 from .immune import ImmuneSystem
 from .notify import to_slack
 from .persona import PersonaManager
@@ -27,8 +26,8 @@ from .preflight import PreflightPipeline
 from .schema_extract import extract_structured, llm_json
 from .snapshot import diff, load_snapshot, render_changes, save_snapshot
 
-
 # ── Task 1 & 4: change monitoring ─────────────────────────────────────────────
+
 
 def _baseline_summary(current: dict) -> str:
     """Plain-English recap of what was recorded on the first run."""
@@ -41,17 +40,19 @@ def _baseline_summary(current: dict) -> str:
         elif v not in (None, "", []):
             parts.append(k.replace("_", " "))
     detail = ", ".join(parts) if parts else "page content"
-    return ("Baseline recorded (" + detail + "). "
-            "Nothing to compare yet — re-run later and changes will appear here.")
+    return (
+        "Baseline recorded (" + detail + "). "
+        "Nothing to compare yet — re-run later and changes will appear here."
+    )
 
 
 async def monitor(
     url: str,
     schema: dict,
     *,
-    name: Optional[str] = None,
+    name: str | None = None,
     instruction: str = "",
-    slack_webhook: Optional[str] = None,
+    slack_webhook: str | None = None,
     **fetch_kw,
 ) -> dict:
     """Extract `schema` from `url`, diff against last run, alert on change.
@@ -68,8 +69,9 @@ async def monitor(
     elif not changes:
         summary = "No changes since the last check."
     else:
-        summary = (f"{len(changes)} change(s) detected:\n"
-                   + "\n".join("  " + line for line in render_changes(changes)))
+        summary = f"{len(changes)} change(s) detected:\n" + "\n".join(
+            "  " + line for line in render_changes(changes)
+        )
 
     result = {
         "url": url,
@@ -90,16 +92,15 @@ async def competitor_watch(url: str, **kw) -> dict:
     Uses a per-plan schema so a single price change reads as
     'Pro.price: $20 -> $24' instead of flagging the whole list."""
     schema = {
-        "plans": [
-            {"name": "string", "price": "string", "key_features": ["string"]}
-        ],
+        "plans": [{"name": "string", "price": "string", "key_features": ["string"]}],
         "promotions_or_changes": ["string"],
     }
     return await monitor(
-        url, schema,
+        url,
+        schema,
         instruction="Extract each pricing plan as a separate object with its "
-                    "name, its price, and the features listed under THAT plan. "
-                    "Also list any promotions or recently-announced changes.",
+        "name, its price, and the features listed under THAT plan. "
+        "Also list any promotions or recently-announced changes.",
         **kw,
     )
 
@@ -115,14 +116,16 @@ async def track_price(url: str, **kw) -> dict:
         "seller": "string",
     }
     return await monitor(
-        url, schema,
+        url,
+        schema,
         instruction="Extract the product name, current price, currency, whether "
-                    "it is in stock, the rating, and the seller.",
+        "it is in stock, the rating, and the seller.",
         **kw,
     )
 
 
 # ── Task 2: lead enrichment ───────────────────────────────────────────────────
+
 
 async def enrich_lead(url: str, **fetch_kw) -> dict:
     """Task 2 — turn a company URL into CRM-ready fields + a cold-email opener."""
@@ -140,7 +143,8 @@ async def enrich_lead(url: str, **fetch_kw) -> dict:
         "personalized_cold_email_first_line": "string",
     }
     data = await extract_structured(
-        url, schema,
+        url,
+        schema,
         instruction=(
             "You are an SDR researching this company for outbound sales. "
             "Extract firmographic and contact data from their site, score how "
@@ -165,20 +169,23 @@ async def enrich_lead(url: str, **fetch_kw) -> dict:
 
 # ── Task 5: brand / reputation monitoring ─────────────────────────────────────
 
+
 async def brand_monitor(
     brand: str,
     source_urls: list[str],
     *,
-    slack_webhook: Optional[str] = None,
+    slack_webhook: str | None = None,
     **fetch_kw,
 ) -> dict:
     """Task 5 — scan multiple sources for brand mentions + sentiment, then
     aggregate into a digest and alert on negative spikes."""
     schema = {
         "mentions": [
-            {"snippet": "string",
-             "sentiment": "positive|negative|neutral",
-             "topic": "string"}
+            {
+                "snippet": "string",
+                "sentiment": "positive|negative|neutral",
+                "topic": "string",
+            }
         ],
         "overall_sentiment": "positive|negative|neutral",
         "summary": "string",
@@ -186,7 +193,8 @@ async def brand_monitor(
     per_source = []
     for u in source_urls:
         data = await extract_structured(
-            u, schema,
+            u,
+            schema,
             instruction=(
                 f"Find mentions of the brand '{brand}' on this page. For each, "
                 f"capture a short snippet, its sentiment, and the topic. If there "
@@ -198,21 +206,23 @@ async def brand_monitor(
         per_source.append(data)
 
     mentions = [
-        m for r in per_source
-        for m in (r.get("mentions") or [])
-        if isinstance(m, dict)
+        m for r in per_source for m in (r.get("mentions") or []) if isinstance(m, dict)
     ]
-    negative = [m for m in mentions if str(m.get("sentiment", "")).lower() == "negative"]
+    negative = [
+        m for m in mentions if str(m.get("sentiment", "")).lower() == "negative"
+    ]
 
     if not mentions:
-        summary = (f"No mentions of '{brand}' found across "
-                   f"{len(source_urls)} source(s).")
+        summary = f"No mentions of '{brand}' found across {len(source_urls)} source(s)."
     else:
-        line = (f"{len(mentions)} mention(s) of '{brand}' across "
-                f"{len(source_urls)} source(s) — {len(negative)} negative.")
+        line = (
+            f"{len(mentions)} mention(s) of '{brand}' across "
+            f"{len(source_urls)} source(s) — {len(negative)} negative."
+        )
         if negative:
             line += "\nNegative:\n" + "\n".join(
-                f"  - {m.get('snippet','')[:160]}" for m in negative[:5])
+                f"  - {m.get('snippet', '')[:160]}" for m in negative[:5]
+            )
         summary = line
 
     digest = {
@@ -232,11 +242,13 @@ async def brand_monitor(
 
 # ── Task 3: agentic, context-aware form filling ───────────────────────────────
 
+
 async def _map_profile_to_fields(fields: list[dict], profile: dict) -> dict:
     """Ask the LLM to map a profile onto detected form fields. Free-text fields
     (e.g. 'why do you want this role?') get tailored prose; selects get a valid
     option; numbers get numbers. Returns {field_key: value}."""
     import json
+
     schema = {f["key"]: "string" for f in fields}
     context = (
         "FORM FIELDS (key, type, label, options):\n"
@@ -245,7 +257,8 @@ async def _map_profile_to_fields(fields: list[dict], profile: dict) -> dict:
         + json.dumps(profile, indent=2, ensure_ascii=False)
     )
     return await llm_json(
-        context, schema,
+        context,
+        schema,
         instruction=(
             "Fill this web form using the profile. For each field key, return the "
             "best value: match the field's label and type, choose a valid option "
@@ -265,15 +278,16 @@ async def fill_form(
     submit: bool = True,
     headless: bool = DEFAULT_HEADLESS,
     polite: bool = DEFAULT_POLITE,
-    persona_id: Optional[str] = None,
+    persona_id: str | None = None,
 ) -> dict:
     """Task 3 — open a form, understand each field, fill it from `profile`,
     and (optionally) submit. Works on multi-field server-rendered forms where
     naive autofill fails."""
     pf = await PreflightPipeline(polite=polite).run(url, "fill form")
     persona = PersonaManager().get_or_create(persona_id)
-    browser = BrowserSession(persona, pf.vendor, ImmuneSystem(),
-                             origin_ip=pf.origin_ip, headless=headless)
+    browser = BrowserSession(
+        persona, pf.vendor, ImmuneSystem(), origin_ip=pf.origin_ip, headless=headless
+    )
     try:
         await browser.start()
         await browser.navigate(url)
@@ -283,8 +297,11 @@ async def fill_form(
             return {"url": url, "error": "no fillable form fields detected"}
 
         mapping = await _map_profile_to_fields(fields, profile)
-        mapping = {k: v for k, v in mapping.items()
-                   if not k.startswith("_") and isinstance(v, (str, int, float)) and str(v)}
+        mapping = {
+            k: v
+            for k, v in mapping.items()
+            if not k.startswith("_") and isinstance(v, (str, int, float)) and str(v)
+        }
         set_keys = await browser.set_fields(mapping)
 
         clicked = ""
@@ -300,8 +317,10 @@ async def fill_form(
             summary = f"Filled {len(values)} field(s) ({filled_str}); not submitted."
         else:
             signal = _result_signal(result_preview)
-            summary = (f"Filled {len(values)} field(s) ({filled_str}); "
-                       f"submitted via '{clicked or 'n/a'}'. {signal}")
+            summary = (
+                f"Filled {len(values)} field(s) ({filled_str}); "
+                f"submitted via '{clicked or 'n/a'}'. {signal}"
+            )
 
         return {
             "url": url,
@@ -318,6 +337,7 @@ async def fill_form(
 def _result_signal(preview: str) -> str:
     """Pull a human signal out of a results page (record count / error)."""
     import re
+
     if not preview:
         return "No result text captured."
     low = preview.lower()
@@ -326,7 +346,9 @@ def _result_signal(preview: str) -> str:
     m = re.search(r"page\s+\d+\s+of\s+(\d[\d,]*)", preview, re.I)
     if m:
         return f"Results returned ({m.group(0)})."
-    m = re.search(r"(\d[\d,]{2,})\s+(?:total\s+)?(?:records|results|matches)", preview, re.I)
+    m = re.search(
+        r"(\d[\d,]{2,})\s+(?:total\s+)?(?:records|results|matches)", preview, re.I
+    )
     if m:
         return f"Results returned ({m.group(1)} matches)."
     return "Submitted; result page captured (see result_preview)."

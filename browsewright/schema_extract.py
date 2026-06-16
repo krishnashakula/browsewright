@@ -4,11 +4,11 @@ Browsewright — structured extraction: text/URL -> JSON matching a schema.
 This is the primitive all five product tasks share. Instead of prose, it
 returns a dict you can store, diff, score, or push to a CRM.
 """
+
 from __future__ import annotations
 
 import json
 import re
-from typing import Optional
 
 import anthropic
 from anthropic.types import TextBlock
@@ -16,7 +16,7 @@ from anthropic.types import TextBlock
 from .config import FAST_MODEL
 from .fetch import fetch_text
 
-_client: Optional[anthropic.Anthropic] = None
+_client: anthropic.Anthropic | None = None
 
 
 def _get_client() -> anthropic.Anthropic:
@@ -60,7 +60,8 @@ async def llm_json(
         f"Content:\n{text[:max_chars]}"
     )
     resp = _get_client().messages.create(
-        model=model, max_tokens=max_tokens,
+        model=model,
+        max_tokens=max_tokens,
         messages=[{"role": "user", "content": prompt}],
     )
     raw = next((b.text for b in resp.content if isinstance(b, TextBlock)), "")

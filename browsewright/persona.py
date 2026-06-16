@@ -2,6 +2,7 @@
 Browsewright — Persona Management
 Identity scaffold, SQLite persistence, per-domain zone reputation seeding.
 """
+
 from __future__ import annotations
 
 import json
@@ -12,7 +13,6 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Optional
 
 from .config import (
     ARCHETYPES,
@@ -35,11 +35,14 @@ def _migrate_legacy_db() -> None:
         except OSError:
             pass
 
+
 # ── Data classes ─────────────────────────────────────────────────────────────
+
 
 @dataclass
 class Fingerprint:
     """Harvested or generated browser fingerprint."""
+
     user_agent: str
     platform: str
     screen_w: int
@@ -58,7 +61,7 @@ class DomainRecord:
     domain: str
     visit_count: int = 0
     last_visit_ts: float = 0.0
-    recaptcha_score: float = 0.5   # estimated; grows with benign visits
+    recaptcha_score: float = 0.5  # estimated; grows with benign visits
     archetype: str = "research"
     notes: str = ""
 
@@ -85,10 +88,7 @@ class Persona:
     def sampled_params(self, archetype: str) -> dict:
         """Sample behavioral parameters from the archetype distribution."""
         arch = ARCHETYPES.get(archetype, ARCHETYPES["research"])
-        return {
-            k: max(0.1, random.gauss(mean, std))
-            for k, (mean, std) in arch.items()
-        }
+        return {k: max(0.1, random.gauss(mean, std)) for k, (mean, std) in arch.items()}
 
     def record_visit(self, domain: str, benign: bool = True) -> None:
         rec = self.domain_records.setdefault(domain, DomainRecord(domain=domain))
@@ -113,12 +113,15 @@ _FINGERPRINT_POOL: list[dict] = [
             "Chrome/124.0.6367.119 Safari/537.36"
         ),
         "platform": "Win32",
-        "screen_w": 1920, "screen_h": 1080,
-        "color_depth": 24, "timezone": "America/New_York",
+        "screen_w": 1920,
+        "screen_h": 1080,
+        "color_depth": 24,
+        "timezone": "America/New_York",
         "language": "en-US",
         "webgl_vendor": "Google Inc. (NVIDIA)",
         "webgl_renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0)",
-        "hardware_concurrency": 12, "device_memory": 8,
+        "hardware_concurrency": 12,
+        "device_memory": 8,
     },
     {
         "user_agent": (
@@ -127,12 +130,15 @@ _FINGERPRINT_POOL: list[dict] = [
             "Chrome/123.0.6312.107 Safari/537.36"
         ),
         "platform": "MacIntel",
-        "screen_w": 2560, "screen_h": 1600,
-        "color_depth": 30, "timezone": "America/Los_Angeles",
+        "screen_w": 2560,
+        "screen_h": 1600,
+        "color_depth": 30,
+        "timezone": "America/Los_Angeles",
         "language": "en-US",
         "webgl_vendor": "Apple Inc.",
         "webgl_renderer": "Apple M2 Pro",
-        "hardware_concurrency": 10, "device_memory": 16,
+        "hardware_concurrency": 10,
+        "device_memory": 16,
     },
     {
         "user_agent": (
@@ -141,12 +147,15 @@ _FINGERPRINT_POOL: list[dict] = [
             "Chrome/124.0.6367.78 Safari/537.36 Edg/124.0.0.0"
         ),
         "platform": "Win32",
-        "screen_w": 1366, "screen_h": 768,
-        "color_depth": 24, "timezone": "Europe/London",
+        "screen_w": 1366,
+        "screen_h": 768,
+        "color_depth": 24,
+        "timezone": "Europe/London",
         "language": "en-GB",
         "webgl_vendor": "Google Inc. (Intel)",
         "webgl_renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0)",
-        "hardware_concurrency": 4, "device_memory": 4,
+        "hardware_concurrency": 4,
+        "device_memory": 4,
     },
     {
         "user_agent": (
@@ -155,12 +164,15 @@ _FINGERPRINT_POOL: list[dict] = [
             "Chrome/124.0.6367.60 Safari/537.36"
         ),
         "platform": "Linux x86_64",
-        "screen_w": 2560, "screen_h": 1440,
-        "color_depth": 24, "timezone": "Europe/Berlin",
+        "screen_w": 2560,
+        "screen_h": 1440,
+        "color_depth": 24,
+        "timezone": "Europe/Berlin",
         "language": "de-DE",
         "webgl_vendor": "AMD",
         "webgl_renderer": "AMD Radeon RX 6800 XT",
-        "hardware_concurrency": 16, "device_memory": 32,
+        "hardware_concurrency": 16,
+        "device_memory": 32,
     },
 ]
 
@@ -169,14 +181,16 @@ def _random_fingerprint() -> Fingerprint:
     fp = random.choice(_FINGERPRINT_POOL).copy()
     # Inject minor random variation so no two personas share identical values
     fp["screen_w"] += random.choice([0, 0, 0, -2, 2])
-    fp["hardware_concurrency"] = max(2, fp["hardware_concurrency"] + random.choice([0, 0, 2, -2]))
+    fp["hardware_concurrency"] = max(
+        2, fp["hardware_concurrency"] + random.choice([0, 0, 2, -2])
+    )
     return Fingerprint(**fp)
 
 
 # ── Persona Manager ──────────────────────────────────────────────────────────
 
-class PersonaManager:
 
+class PersonaManager:
     def __init__(self, db_path: Path = DB_PATH):
         if db_path == DB_PATH:
             _migrate_legacy_db()
@@ -198,7 +212,7 @@ class PersonaManager:
             """)
             con.commit()
 
-    def get_or_create(self, persona_id: Optional[str] = None) -> Persona:
+    def get_or_create(self, persona_id: str | None = None) -> Persona:
         if persona_id:
             p = self._load(persona_id)
             if p:
@@ -206,7 +220,7 @@ class PersonaManager:
         return self._create()
 
     def _create(self) -> Persona:
-        adj  = random.choice(["Swift", "Quiet", "Bright", "Calm", "Bold"])
+        adj = random.choice(["Swift", "Quiet", "Bright", "Calm", "Bold"])
         noun = random.choice(["Sparrow", "River", "Stone", "Cloud", "Ember"])
         p = Persona(
             id=str(uuid.uuid4()),
@@ -225,7 +239,10 @@ class PersonaManager:
                 """INSERT OR REPLACE INTO personas
                    VALUES (?,?,?,?,?,?,?)""",
                 (
-                    p.id, p.name, p.reading_wpm, p.typing_wpm,
+                    p.id,
+                    p.name,
+                    p.reading_wpm,
+                    p.typing_wpm,
                     json.dumps(asdict(p.fingerprint)),
                     p.created_ts,
                     json.dumps({d: asdict(r) for d, r in p.domain_records.items()}),
@@ -233,7 +250,7 @@ class PersonaManager:
             )
             con.commit()
 
-    def _load(self, persona_id: str) -> Optional[Persona]:
+    def _load(self, persona_id: str) -> Persona | None:
         with sqlite3.connect(self.db_path) as con:
             row = con.execute(
                 "SELECT * FROM personas WHERE id=?", (persona_id,)
@@ -254,8 +271,10 @@ class PersonaManager:
             created_ts=cts,
             domain_records={d: DomainRecord(**v) for d, v in dr_data.items()},
         )
-        print(f"[persona] Loaded '{p.name}' ({p.id[:8]}), "
-              f"domains known: {len(p.domain_records)}")
+        print(
+            f"[persona] Loaded '{p.name}' ({p.id[:8]}), "
+            f"domains known: {len(p.domain_records)}"
+        )
         return p
 
     def save(self, p: Persona) -> None:
@@ -264,7 +283,5 @@ class PersonaManager:
 
     def list_personas(self) -> list[dict]:
         with sqlite3.connect(self.db_path) as con:
-            rows = con.execute(
-                "SELECT id, name, created_ts FROM personas"
-            ).fetchall()
+            rows = con.execute("SELECT id, name, created_ts FROM personas").fetchall()
         return [{"id": r[0], "name": r[1], "created": r[2]} for r in rows]

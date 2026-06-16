@@ -5,13 +5,13 @@ Layer 0: nodriver wrapping real Chrome with native TLS — no fingerprint spoofi
 System 1: Fast local motor layer — Bézier mouse, Gaussian tremor, human typing,
           content-density-aware scroll. Zero LLM calls, <50 ms per action.
 """
+
 from __future__ import annotations
 
 import asyncio
 import pathlib
 import random
 import re
-from typing import Optional
 
 try:
     import nodriver as uc
@@ -21,12 +21,14 @@ except ImportError:
 from .config import ERROR_RATE
 from .persona import Persona
 
-
 # ── Bézier + Tremor helpers ───────────────────────────────────────────────────
 
+
 def _bezier_points(
-    x0: float, y0: float,
-    x1: float, y1: float,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
     steps: int = 30,
 ) -> list[tuple[float, float]]:
     """Cubic Bézier curve between two screen points with random control points."""
@@ -37,10 +39,10 @@ def _bezier_points(
 
     pts = []
     for i in range(steps + 1):
-        t  = i / steps
-        u  = 1 - t
-        px = u**3*x0 + 3*u**2*t*cx1 + 3*u*t**2*cx2 + t**3*x1
-        py = u**3*y0 + 3*u**2*t*cy1 + 3*u*t**2*cy2 + t**3*y1
+        t = i / steps
+        u = 1 - t
+        px = u**3 * x0 + 3 * u**2 * t * cx1 + 3 * u * t**2 * cx2 + t**3 * x1
+        py = u**3 * y0 + 3 * u**2 * t * cy1 + 3 * u * t**2 * cy2 + t**3 * y1
         # Micro-tremor (Murata & Iwase 2001 model — Gaussian noise on position)
         px += random.gauss(0, 0.6)
         py += random.gauss(0, 0.6)
@@ -50,7 +52,7 @@ def _bezier_points(
 
 def _typing_delay(wpm: float) -> float:
     """Inter-keystroke delay in seconds, with ±20 % jitter."""
-    base = 60.0 / (wpm * 5)            # avg chars-per-second at given WPM
+    base = 60.0 / (wpm * 5)  # avg chars-per-second at given WPM
     return max(0.03, random.gauss(base, base * 0.2))
 
 
@@ -62,13 +64,22 @@ def _word_count(html: str) -> int:
 
 # ── Scene Graph ───────────────────────────────────────────────────────────────
 
+
 class SceneElement:
     """A single interactive DOM element captured in the scene graph."""
 
     __slots__ = ("tag", "text", "x", "y", "w", "h", "elem_id")
 
-    def __init__(self, tag: str, text: str, x: float, y: float,
-                 w: float, h: float, elem_id: str = ""):
+    def __init__(
+        self,
+        tag: str,
+        text: str,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        elem_id: str = "",
+    ):
         self.tag = tag
         self.text = text
         self.x = x
@@ -86,8 +97,14 @@ class SceneElement:
 class SceneGraph:
     """Lightweight snapshot of a page's interactive elements and metadata."""
 
-    def __init__(self, elements: list[SceneElement], screenshot_b64: str,
-                 word_count: int, image_count: int, page_text: str = ""):
+    def __init__(
+        self,
+        elements: list[SceneElement],
+        screenshot_b64: str,
+        word_count: int,
+        image_count: int,
+        page_text: str = "",
+    ):
         self.elements = elements
         self.screenshot_b64 = screenshot_b64
         self.word_count = word_count
@@ -102,18 +119,25 @@ class SceneGraph:
 
 # ── Browser Session ───────────────────────────────────────────────────────────
 
+
 class BrowserSession:
     """Wraps a nodriver Chrome instance with human-like motor behaviors."""
 
-    def __init__(self, persona: Persona, vendor: str, immune,
-                 origin_ip: Optional[str] = None, headless: bool = True):
-        self.persona   = persona
-        self.vendor    = vendor
-        self.immune    = immune
+    def __init__(
+        self,
+        persona: Persona,
+        vendor: str,
+        immune,
+        origin_ip: str | None = None,
+        headless: bool = True,
+    ):
+        self.persona = persona
+        self.vendor = vendor
+        self.immune = immune
         self.origin_ip = origin_ip
-        self.headless  = headless
-        self._browser  = None
-        self._tab      = None
+        self.headless = headless
+        self._browser = None
+        self._tab = None
         self._cur_x: float = 400
         self._cur_y: float = 300
 
@@ -131,7 +155,7 @@ class BrowserSession:
         )
         profile_dir.mkdir(parents=True, exist_ok=True)
 
-        fp   = self.persona.fingerprint
+        fp = self.persona.fingerprint
         args = [
             f"--window-size={fp.screen_w},{fp.screen_h}",
             f"--user-data-dir={profile_dir}",
@@ -146,7 +170,7 @@ class BrowserSession:
             args.append("--disable-gpu")
 
         self._browser = await uc.start(headless=self.headless, browser_args=args)
-        self._tab     = await self._browser.get("about:blank")
+        self._tab = await self._browser.get("about:blank")
         await self._inject_fingerprint()
 
     async def stop(self) -> None:
@@ -244,7 +268,9 @@ class BrowserSession:
         for event_type in ("mousePressed", "mouseReleased"):
             await self._tab.send(
                 uc.cdp.input_.dispatch_mouse_event(
-                    type_=event_type, x=jx, y=jy,
+                    type_=event_type,
+                    x=jx,
+                    y=jy,
                     button="left",  # type: ignore[arg-type]
                     click_count=1,
                 )
@@ -264,7 +290,9 @@ class BrowserSession:
                 await asyncio.sleep(_typing_delay(wpm) * 1.2)
                 await self._tab.send(
                     uc.cdp.input_.dispatch_key_event(
-                        type_="keyDown", key="Backspace", code="Backspace",
+                        type_="keyDown",
+                        key="Backspace",
+                        code="Backspace",
                         windows_virtual_key_code=8,
                     )
                 )
@@ -290,8 +318,8 @@ class BrowserSession:
         """Scroll `pixels` at `velocity_px_s` in natural chunks."""
         assert self._tab is not None
         assert uc is not None
-        chunk     = 120
-        delay     = chunk / max(velocity_px_s, 1)
+        chunk = 120
+        delay = chunk / max(velocity_px_s, 1)
         direction = 1 if pixels > 0 else -1
         remaining = abs(pixels)
 
@@ -300,8 +328,10 @@ class BrowserSession:
             await self._tab.send(
                 uc.cdp.input_.dispatch_mouse_event(
                     type_="mouseWheel",
-                    x=self._cur_x, y=self._cur_y,
-                    delta_x=0.0, delta_y=float(amt),
+                    x=self._cur_x,
+                    y=self._cur_y,
+                    delta_x=0.0,
+                    delta_y=float(amt),
                 )
             )
             remaining -= chunk
@@ -319,13 +349,13 @@ class BrowserSession:
         b64 = ""
         for _attempt in range(3):
             try:
-                ss  = await self._tab.send(uc.cdp.page.capture_screenshot(format_="png"))
+                ss = await self._tab.send(uc.cdp.page.capture_screenshot(format_="png"))
                 b64 = ss.data if hasattr(ss, "data") else ""
                 if b64:
                     break
-                print(f"[browser] screenshot attempt {_attempt+1}: empty data")
+                print(f"[browser] screenshot attempt {_attempt + 1}: empty data")
             except Exception as exc:
-                print(f"[browser] screenshot attempt {_attempt+1} failed: {exc}")
+                print(f"[browser] screenshot attempt {_attempt + 1} failed: {exc}")
             await asyncio.sleep(1.0)
 
         js = """
@@ -359,22 +389,26 @@ class BrowserSession:
         raw = await self._tab.evaluate(js)
 
         elements: list[SceneElement] = []
-        img_count  = 0
+        img_count = 0
         word_count = 0
-        page_text  = ""
+        page_text = ""
 
         if isinstance(raw, dict):
-            img_count  = raw.get("images", 0)
+            img_count = raw.get("images", 0)
             word_count = raw.get("words", 0)
-            page_text  = raw.get("text", "")
+            page_text = raw.get("text", "")
             for e in raw.get("elements", []):
-                elements.append(SceneElement(
-                    tag=e.get("tag", ""),
-                    text=e.get("text", ""),
-                    x=e.get("x", 0), y=e.get("y", 0),
-                    w=e.get("w", 0), h=e.get("h", 0),
-                    elem_id=e.get("id", ""),
-                ))
+                elements.append(
+                    SceneElement(
+                        tag=e.get("tag", ""),
+                        text=e.get("text", ""),
+                        x=e.get("x", 0),
+                        y=e.get("y", 0),
+                        w=e.get("w", 0),
+                        h=e.get("h", 0),
+                        elem_id=e.get("id", ""),
+                    )
+                )
 
         return SceneGraph(elements, b64, word_count, img_count, page_text)
 
@@ -588,6 +622,7 @@ class BrowserSession:
         raw = await self._tab.evaluate(js)
         try:
             import json as _json
+
             fields = _json.loads(raw) if raw else []
         except (ValueError, TypeError):
             fields = []
@@ -600,6 +635,7 @@ class BrowserSession:
         Returns the keys that were actually set."""
         assert self._tab is not None
         import json as _json
+
         # Embed the mapping as a JSON literal so values are escaped safely.
         mapping_literal = _json.dumps({str(k): str(v) for k, v in mapping.items()})
         js = (

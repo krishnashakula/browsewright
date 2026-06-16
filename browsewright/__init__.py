@@ -18,6 +18,7 @@ By default Browsewright runs in *polite* mode (respects robots.txt, rate-limits 
 does not bypass CDN bot protection) and *headless* (no visible window). You are
 responsible for complying with each site's Terms of Service.
 """
+
 from __future__ import annotations
 
 from .fetch import FetchResult, fetch_text
@@ -37,10 +38,19 @@ __version__ = "0.1.0"
 
 __all__ = [
     # core
-    "search", "run_browser_session", "SearchResult",
-    "fetch_text", "FetchResult", "extract_structured", "llm_json",
+    "search",
+    "run_browser_session",
+    "SearchResult",
+    "fetch_text",
+    "FetchResult",
+    "extract_structured",
+    "llm_json",
     # product tasks
-    "competitor_watch", "track_price", "enrich_lead",
-    "brand_monitor", "fill_form", "monitor",
+    "competitor_watch",
+    "track_price",
+    "enrich_lead",
+    "brand_monitor",
+    "fill_form",
+    "monitor",
     "__version__",
 ]

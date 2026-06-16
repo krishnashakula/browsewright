@@ -1,0 +1,57 @@
+name: Publish to PyPI
+
+# Publishes the package when you cut a GitHub Release (tag like v0.1.0).
+# Uses PyPI Trusted Publishing (OIDC) — no API token/secret to manage.
+#
+# ONE-TIME SETUP (on PyPI, before the first release):
+#   1. Create the project owner account on https://pypi.org
+#   2. https://pypi.org/manage/account/publishing/ -> add a "pending publisher":
+#        PyPI project name: browsewright
+#        Owner:            krishnashakula
+#        Repository:       browsewright
+#        Workflow name:    publish.yml
+#        Environment:      pypi
+#   3. Create a GitHub environment named "pypi" (Settings -> Environments).
+# After that, every published Release auto-uploads to PyPI.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist + wheel
+        run: |
+          pip install build
+          python -m build
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # required for Trusted Publishing (OIDC)
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@release/v1

@@ -9,13 +9,13 @@ When polite mode is enabled (the default for public/library use), Browsewright:
 This is opt-out (`polite=False`) for authorized testing where you control
 the target or have explicit permission.
 """
+
 from __future__ import annotations
 
 import asyncio
 import time
 import urllib.parse
 import urllib.robotparser
-from typing import Optional
 
 from .config import POLITE_MIN_INTERVAL_S, POLITE_USER_AGENT
 
@@ -23,7 +23,7 @@ from .config import POLITE_MIN_INTERVAL_S, POLITE_USER_AGENT
 _last_request: dict[str, float] = {}
 
 # Cache of parsed robots.txt per host so we fetch each at most once.
-_robots_cache: dict[str, Optional[urllib.robotparser.RobotFileParser]] = {}
+_robots_cache: dict[str, urllib.robotparser.RobotFileParser | None] = {}
 
 
 async def rate_limit(url: str, min_interval_s: float = POLITE_MIN_INTERVAL_S) -> None:
@@ -38,7 +38,7 @@ async def rate_limit(url: str, min_interval_s: float = POLITE_MIN_INTERVAL_S) ->
     _last_request[host] = time.monotonic()
 
 
-def _load_robots(host_url: str) -> Optional[urllib.robotparser.RobotFileParser]:
+def _load_robots(host_url: str) -> urllib.robotparser.RobotFileParser | None:
     """Fetch and parse robots.txt for a host. Returns None if unavailable
     (in which case we treat the site as allow-all, per convention)."""
     parsed = urllib.parse.urlparse(host_url)

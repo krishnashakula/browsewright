@@ -3,6 +3,7 @@ Browsewright — output adapters: where task results go (console / JSON file / S
 
 These are the "Action" leg of the fetch -> extract -> action pipeline.
 """
+
 from __future__ import annotations
 
 import json
@@ -32,7 +33,8 @@ async def to_slack(webhook_url: str, text: str) -> bool:
     try:
         async with aiohttp.ClientSession() as s:
             async with s.post(
-                webhook_url, json={"text": text},
+                webhook_url,
+                json={"text": text},
                 timeout=aiohttp.ClientTimeout(total=10),
             ) as r:
                 return r.status < 300

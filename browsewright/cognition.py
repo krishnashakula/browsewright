@@ -11,6 +11,7 @@ Temporal Debt Engine:   Tracks expected vs. actual dwell time.
 Archetype Sampler:      Per-domain behavioral parameter sampling from
                         ARCHETYPES distributions.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -18,7 +19,6 @@ import json
 import random
 import time
 from dataclasses import dataclass, field
-from typing import Optional
 
 import anthropic
 from anthropic.types import TextBlock
@@ -29,13 +29,14 @@ from .persona import Persona
 
 # ── Narrative / Scratchpad ────────────────────────────────────────────────────
 
+
 @dataclass
 class CognitionState:
     goal: str
-    persona_story: str          # "grad student researching X" — generated once
-    scratchpad: list[str] = field(default_factory=list)   # running LLM notes
+    persona_story: str  # "grad student researching X" — generated once
+    scratchpad: list[str] = field(default_factory=list)  # running LLM notes
     pages_visited: int = 0
-    data_found: Optional[str] = None
+    data_found: str | None = None
     done: bool = False
 
     def add_note(self, note: str) -> None:
@@ -48,6 +49,7 @@ class CognitionState:
 
 
 # ── Temporal Debt Engine ──────────────────────────────────────────────────────
+
 
 class TemporalDebtEngine:
     """
@@ -63,15 +65,17 @@ class TemporalDebtEngine:
         self._expected_s: float = 0.0
         self._debt_s: float = 0.0
 
-    def start_page(self, word_count: int, image_count: int, form_fields: int = 0) -> None:
+    def start_page(
+        self, word_count: int, image_count: int, form_fields: int = 0
+    ) -> None:
         self._page_start = time.monotonic()
         # params are already-sampled floats (from sample_archetype), not tuples
-        dwell_mult  = float(self._params.get("dwell_multiplier", 1.0))
+        dwell_mult = float(self._params.get("dwell_multiplier", 1.0))
         image_dwell = float(self._params.get("image_dwell_s", 1.5))
 
-        read_time   = (word_count / max(self._reading_wpm, 1)) * 60  # seconds
-        img_time    = image_count * image_dwell
-        form_time   = form_fields * 4.5
+        read_time = (word_count / max(self._reading_wpm, 1)) * 60  # seconds
+        img_time = image_count * image_dwell
+        form_time = form_fields * 4.5
         self._expected_s = (read_time + img_time + form_time) * dwell_mult
 
     def current_debt(self) -> float:
@@ -101,10 +105,10 @@ class TemporalDebtEngine:
 
             elif action == "re_scroll":
                 px = random.randint(80, 300)
-                v  = max(50, float(self._params.get("scroll_velocity_px_s", 200.0)))
-                await browser.scroll(-px, v)   # scroll back up slightly
+                v = max(50, float(self._params.get("scroll_velocity_px_s", 200.0)))
+                await browser.scroll(-px, v)  # scroll back up slightly
                 await asyncio.sleep(random.uniform(0.3, 0.8))
-                await browser.scroll(px, v)    # then back down
+                await browser.scroll(px, v)  # then back down
                 paid += 1.0
 
             elif action == "false_hover":
@@ -118,27 +122,27 @@ class TemporalDebtEngine:
 
 # ── System 2: LLM Slow Brain ─────────────────────────────────────────────────
 
-class CognitionEngine:
 
+class CognitionEngine:
     def __init__(self, persona: Persona, goal: str):
         self.persona = persona
-        self.goal    = goal
+        self.goal = goal
         self._client = anthropic.Anthropic()
-        self._state  = CognitionState(
+        self._state = CognitionState(
             goal=goal,
             persona_story=self._build_story(persona, goal),
         )
-        self._call_count        = 0
-        self._scroll_streak     = 0
+        self._call_count = 0
+        self._scroll_streak = 0
         self._scroll_streak_url = ""
-        self._total_in          = 0   # session input tokens
-        self._total_out         = 0   # session output tokens
+        self._total_in = 0  # session input tokens
+        self._total_out = 0  # session output tokens
 
     def _log_usage(self, resp: anthropic.types.Message, label: str) -> None:
         """Print per-call token counts and running session total."""
-        inp  = resp.usage.input_tokens
-        out  = resp.usage.output_tokens
-        self._total_in  += inp
+        inp = resp.usage.input_tokens
+        out = resp.usage.output_tokens
+        self._total_in += inp
         self._total_out += out
         print(
             f"[tokens] {label} | in={inp} out={out} "
@@ -148,9 +152,17 @@ class CognitionEngine:
 
     def _build_story(self, persona: Persona, goal: str) -> str:
         traits = [
-            random.choice(["slightly impatient", "methodical", "curious", "time-pressed"]),
-            random.choice(["uses Ctrl+F often", "reads headlines first",
-                           "tends to skim", "reads thoroughly"]),
+            random.choice(
+                ["slightly impatient", "methodical", "curious", "time-pressed"]
+            ),
+            random.choice(
+                [
+                    "uses Ctrl+F often",
+                    "reads headlines first",
+                    "tends to skim",
+                    "reads thoroughly",
+                ]
+            ),
         ]
         return (
             f"You are '{persona.name}', a real person browsing the web. "
@@ -205,36 +217,45 @@ class CognitionEngine:
         )
         self._log_usage(resp, f"decide call={self._call_count} model={model}")
 
-        raw = next((b.text for b in resp.content if isinstance(b, TextBlock)), "").strip()
+        raw = next(
+            (b.text for b in resp.content if isinstance(b, TextBlock)), ""
+        ).strip()
         # Strip markdown code fences if present
         raw = raw.replace("```json", "").replace("```", "").strip()
 
         try:
             decision = json.loads(raw)
         except json.JSONDecodeError:
-            decision = {"action": "scroll", "target_text": "", "value": "",
-                        "note": "parse error", "reason": "fallback scroll"}
+            decision = {
+                "action": "scroll",
+                "target_text": "",
+                "value": "",
+                "note": "parse error",
+                "reason": "fallback scroll",
+            }
 
         # Scroll-stuck guard: force extract after 3 consecutive scrolls on same URL
         if decision.get("action") == "scroll":
             if current_url == self._scroll_streak_url:
                 self._scroll_streak += 1
             else:
-                self._scroll_streak     = 1
+                self._scroll_streak = 1
                 self._scroll_streak_url = current_url
             if self._scroll_streak >= 3:
                 print("[s2] scroll-stuck guard triggered — forcing extract")
                 decision["action"] = "extract"
                 self._scroll_streak = 0
         else:
-            self._scroll_streak     = 0
+            self._scroll_streak = 0
             self._scroll_streak_url = ""
 
         note = decision.get("note", "")
         if note:
             self._state.add_note(note)
 
-        print(f"[s2] action={decision.get('action')} | {decision.get('reason','')[:60]}")
+        print(
+            f"[s2] action={decision.get('action')} | {decision.get('reason', '')[:60]}"
+        )
         return decision
 
     # ── Visual interstitial recovery ──────────────────────────────────────────
@@ -289,23 +310,27 @@ class CognitionEngine:
         # Rich text pages don't need vision tokens to extract facts.
         page_text = html[:4000] if html else ""
         if screenshot_b64 and len(page_text) < 300:
-            content.append({
-                "type": "image",
-                "source": {
-                    "type": "base64",
-                    "media_type": "image/png",
-                    "data": screenshot_b64,
-                },
-            })
-        content.append({
-            "type": "text",
-            "text": (
-                f"Goal: {self.goal}\n\n"
-                f"Extract the information needed to achieve this goal "
-                f"from the page content below. Be concise and factual.\n\n"
-                f"Page content:\n{page_text}"
-            ),
-        })
+            content.append(
+                {
+                    "type": "image",
+                    "source": {
+                        "type": "base64",
+                        "media_type": "image/png",
+                        "data": screenshot_b64,
+                    },
+                }
+            )
+        content.append(
+            {
+                "type": "text",
+                "text": (
+                    f"Goal: {self.goal}\n\n"
+                    f"Extract the information needed to achieve this goal "
+                    f"from the page content below. Be concise and factual.\n\n"
+                    f"Page content:\n{page_text}"
+                ),
+            }
+        )
 
         resp = self._client.messages.create(
             model=FAST_MODEL,
@@ -313,7 +338,9 @@ class CognitionEngine:
             messages=[{"role": "user", "content": content}],  # type: ignore[arg-type]
         )
         self._log_usage(resp, f"extract model={FAST_MODEL}")
-        result = next((b.text for b in resp.content if isinstance(b, TextBlock)), "").strip()
+        result = next(
+            (b.text for b in resp.content if isinstance(b, TextBlock)), ""
+        ).strip()
         self._state.data_found = result
         return result
 
@@ -344,6 +371,7 @@ class CognitionEngine:
 
 
 # ── Archetype Sampler (standalone utility) ────────────────────────────────────
+
 
 def sample_archetype(archetype: str) -> dict:
     """Return one set of sampled behavioral parameters for the given archetype."""

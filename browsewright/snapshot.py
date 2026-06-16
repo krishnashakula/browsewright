@@ -11,13 +11,14 @@ changed since the previous run, in plain terms:
 
 Snapshots live under ~/.browsewright/snapshots/.
 """
+
 from __future__ import annotations
 
 import hashlib
 import json
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 STATE_DIR = Path.home() / ".browsewright" / "snapshots"
 
@@ -31,7 +32,7 @@ def _path_for(name: str) -> Path:
     return STATE_DIR / f"{digest}.json"
 
 
-def load_snapshot(name: str) -> Optional[dict]:
+def load_snapshot(name: str) -> dict | None:
     """Return the previously saved data for `name`, or None on first run."""
     p = _path_for(name)
     if not p.exists():
@@ -52,12 +53,15 @@ def save_snapshot(name: str, data: dict) -> None:
 
 # ── Normalization (order-insensitive comparison) ──────────────────────────────
 
+
 def _norm(v: Any) -> Any:
     """Canonical form so equality ignores list order and metadata keys."""
     if isinstance(v, list):
         items = [_norm(x) for x in v]
         try:
-            return sorted(items, key=lambda x: json.dumps(x, sort_keys=True, default=str))
+            return sorted(
+                items, key=lambda x: json.dumps(x, sort_keys=True, default=str)
+            )
         except TypeError:
             return items
     if isinstance(v, dict):
@@ -71,7 +75,7 @@ def _scalar(x: Any) -> str:
     return json.dumps(x, sort_keys=True, default=str)
 
 
-def _key_of(item: Any) -> Optional[str]:
+def _key_of(item: Any) -> str | None:
     if isinstance(item, dict):
         for k in _NAME_KEYS:
             if item.get(k):
@@ -94,10 +98,18 @@ def _diff_named_list(field: str, old_list: list, new_list: list) -> list[dict]:
     for name in old_map:
         if name in new_map and _norm(old_map[name]) != _norm(new_map[name]):
             oi, ni = old_map[name], new_map[name]
-            for k in sorted(k for k in (set(oi) | set(ni)) if not str(k).startswith("_")):
+            for k in sorted(
+                k for k in (set(oi) | set(ni)) if not str(k).startswith("_")
+            ):
                 if _norm(oi.get(k)) != _norm(ni.get(k)):
-                    out.append({"field": f"{name}.{k}", "kind": "modified",
-                                "old": oi.get(k), "new": ni.get(k)})
+                    out.append(
+                        {
+                            "field": f"{name}.{k}",
+                            "kind": "modified",
+                            "old": oi.get(k),
+                            "new": ni.get(k),
+                        }
+                    )
     return out
 
 
@@ -113,8 +125,10 @@ def diff(old: dict, new: dict) -> list[dict]:
         o, n = old.get(field), new.get(field)
         if _norm(o) == _norm(n):
             continue
-        if isinstance(o, list) and isinstance(n, list) and (
-            any(_key_of(x) for x in o) or any(_key_of(x) for x in n)
+        if (
+            isinstance(o, list)
+            and isinstance(n, list)
+            and (any(_key_of(x) for x in o) or any(_key_of(x) for x in n))
         ):
             changes.extend(_diff_named_list(field, o or [], n or []))
         elif isinstance(o, list) and isinstance(n, list):

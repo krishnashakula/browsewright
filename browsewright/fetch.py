@@ -6,11 +6,11 @@ pre-flight pipeline as search() (API/archive shortcuts, then a real browser),
 but returns the *raw page text* instead of an LLM-synthesized answer — so a
 caller can run structured extraction, diffing, or sentiment on it.
 """
+
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Optional
 import gzip
+from dataclasses import dataclass
 
 import aiohttp
 
@@ -31,7 +31,7 @@ from .preflight import PreflightPipeline
 class FetchResult:
     text: str
     url: str
-    stage: str            # "api" | "browser" | "common_crawl" | "blocked" | "error"
+    stage: str  # "api" | "browser" | "common_crawl" | "blocked" | "error"
     vendor: str = "none"
     success: bool = True
     error: str = ""
@@ -43,13 +43,14 @@ async def fetch_text(
     headless: bool = DEFAULT_HEADLESS,
     polite: bool = DEFAULT_POLITE,
     use_common_crawl: bool = DEFAULT_USE_COMMON_CRAWL,
-    persona_id: Optional[str] = None,
+    persona_id: str | None = None,
 ) -> FetchResult:
     """Fetch the raw text of a page via the cheapest viable path."""
     if polite:
         if not await is_allowed(url, POLITE_USER_AGENT):
-            return FetchResult("", url, "blocked", success=False,
-                               error="disallowed by robots.txt")
+            return FetchResult(
+                "", url, "blocked", success=False, error="disallowed by robots.txt"
+            )
         await rate_limit(url)
 
     try:
@@ -57,8 +58,9 @@ async def fetch_text(
             polite=polite, use_common_crawl=use_common_crawl
         ).run(url, "fetch text")
     except Exception as exc:
-        return FetchResult("", url, "error", success=False,
-                           error=f"{type(exc).__name__}: {exc}")
+        return FetchResult(
+            "", url, "error", success=False, error=f"{type(exc).__name__}: {exc}"
+        )
 
     # Archive shortcut
     if pf.shortcut_type == "common_crawl" and pf.data:
@@ -74,9 +76,9 @@ async def fetch_text(
                     # Read raw bytes and handle gzip decompression if needed
                     data = await r.read()
                     # Check for gzip magic number (0x1f 0x8b)
-                    if data[:2] == b'\x1f\x8b':
+                    if data[:2] == b"\x1f\x8b":
                         data = gzip.decompress(data)
-                    body = data.decode('utf-8', errors='replace')
+                    body = data.decode("utf-8", errors="replace")
             if body:
                 return FetchResult(body, url, "api", pf.vendor)
         except (aiohttp.ClientError, OSError):
@@ -84,16 +86,29 @@ async def fetch_text(
 
     # Browser path — navigate once and read body text (no action loop)
     persona = PersonaManager().get_or_create(persona_id)
-    browser = BrowserSession(persona, pf.vendor, ImmuneSystem(),
-                             origin_ip=pf.origin_ip, headless=headless)
+    browser = BrowserSession(
+        persona, pf.vendor, ImmuneSystem(), origin_ip=pf.origin_ip, headless=headless
+    )
     try:
         await browser.start()
         await browser.navigate(url)
         text = await browser.get_html()
-        return FetchResult(text, url, "browser", pf.vendor, success=bool(text),
-                           error="" if text else "empty page text")
+        return FetchResult(
+            text,
+            url,
+            "browser",
+            pf.vendor,
+            success=bool(text),
+            error="" if text else "empty page text",
+        )
     except Exception as exc:
-        return FetchResult("", url, "error", pf.vendor, success=False,
-                           error=f"{type(exc).__name__}: {exc}")
+        return FetchResult(
+            "",
+            url,
+            "error",
+            pf.vendor,
+            success=False,
+            error=f"{type(exc).__name__}: {exc}",
+        )
     finally:
         await browser.stop()

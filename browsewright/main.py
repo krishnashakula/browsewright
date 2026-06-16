@@ -6,6 +6,7 @@ Public entry point: search(url, goal, ...) -> SearchResult
 Pre-flight decision tree (API / archive shortcuts) -> full browser session.
 The CLI lives in cli.py; this module is import-safe (no global side effects).
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -14,7 +15,6 @@ import io
 import random
 import time
 import urllib.parse
-from typing import Optional
 
 import aiohttp
 
@@ -28,8 +28,8 @@ from .config import (
 )
 from .immune import ImmuneSystem, SessionBudget
 from .persona import PersonaManager
-from .preflight import PreflightPipeline
 from .polite import is_allowed, rate_limit
+from .preflight import PreflightPipeline
 from .result import SearchResult
 
 # Goal keywords that mean "interact with a form" rather than "read the page".
@@ -43,31 +43,35 @@ def _is_form_goal(goal: str) -> bool:
 
 # ── Core session runner ───────────────────────────────────────────────────────
 
+
 async def run_browser_session(
     url: str,
     goal: str,
     vendor: str,
-    origin_ip: Optional[str],
-    persona_id: Optional[str],
+    origin_ip: str | None,
+    persona_id: str | None,
     headless: bool = True,
     max_pages: int = 10,
-) -> tuple[str, Optional[CognitionEngine]]:
+) -> tuple[str, CognitionEngine | None]:
     """Run a full browser session. Returns (answer, cognition_engine).
     The engine is returned so the caller can read token usage."""
-    mgr       = PersonaManager()
-    persona   = mgr.get_or_create(persona_id)
-    immune    = ImmuneSystem()
-    budget    = SessionBudget.for_vendor(vendor)
-    browser   = BrowserSession(persona, vendor, immune,
-                               origin_ip=origin_ip, headless=headless)
+    mgr = PersonaManager()
+    persona = mgr.get_or_create(persona_id)
+    immune = ImmuneSystem()
+    budget = SessionBudget.for_vendor(vendor)
+    browser = BrowserSession(
+        persona, vendor, immune, origin_ip=origin_ip, headless=headless
+    )
     cognition = CognitionEngine(persona, goal)
 
-    domain    = urllib.parse.urlparse(url).netloc.lstrip("www.")
+    domain = urllib.parse.urlparse(url).netloc.removeprefix("www.")
     archetype = persona.archetype_for(domain)
-    params    = sample_archetype(archetype)
+    params = sample_archetype(archetype)
 
     print("\n[bw] -- Browser session " + "-" * 30)
-    print(f"[bw] Vendor: {vendor}  |  Archetype: {archetype}  |  Persona: {persona.name}")
+    print(
+        f"[bw] Vendor: {vendor}  |  Archetype: {archetype}  |  Persona: {persona.name}"
+    )
 
     if vendor == "kasada":
         return (
@@ -115,8 +119,8 @@ async def run_browser_session(
             await browser.navigate(current_url)
             elapsed = time.monotonic() - t0
 
-            html      = await browser.get_html()
-            scene     = await browser.build_scene_graph()
+            html = await browser.get_html()
+            scene = await browser.build_scene_graph()
 
             # ── Visual recovery ───────────────────────────────────────────────
             # Triggers when page looks stuck: low word count OR slow load (>8s).
@@ -146,7 +150,7 @@ async def run_browser_session(
                         if new_url and new_url.rstrip("/") != current_url.rstrip("/"):
                             print(f"[bw] Recovery navigated to: {new_url[:80]}")
                             current_url = new_url
-                        html  = await browser.get_html()
+                        html = await browser.get_html()
                         scene = await browser.build_scene_graph()
                 else:
                     print("[bw] Visual check: screenshot unavailable, continuing")
@@ -159,27 +163,33 @@ async def run_browser_session(
             if page_num == 0 and _is_form_goal(goal):
                 filled = await browser.autofill_form()
                 if filled:
-                    print(f"[bw] Autofilled {len(filled)} field(s): "
-                          f"{', '.join(filled[:8])}")
+                    print(
+                        f"[bw] Autofilled {len(filled)} field(s): "
+                        f"{', '.join(filled[:8])}"
+                    )
                     clicked = await browser.submit_form()
                     print(f"[bw] Submitted form via: '{clicked}'")
                     await asyncio.sleep(random.uniform(3.0, 5.0))
                     new_url = await browser.get_current_url()
                     if new_url:
                         current_url = new_url
-                    html  = await browser.get_html()
+                    html = await browser.get_html()
                     scene = await browser.build_scene_graph()
                     budget.record_action()
                 else:
-                    print("[bw] Form goal but no fillable fields found -- "
-                          "continuing as normal extraction.")
+                    print(
+                        "[bw] Form goal but no fillable fields found -- "
+                        "continuing as normal extraction."
+                    )
 
             # Blind-scene shortcut: CDP can't see the DOM (heavy JS, CF challenge frame,
             # etc.) but get_html() still returned real text. Skip decide() cycles and
             # extract directly -- avoids 3 wasted scroll decisions before the stuck guard.
             if scene.word_count == 0 and not scene.screenshot_b64 and len(html) > 200:
-                print(f"[bw] Blind scene -- using html text directly ({len(html)} chars)")
-                ss     = await browser.screenshot_b64()
+                print(
+                    f"[bw] Blind scene -- using html text directly ({len(html)} chars)"
+                )
+                ss = await browser.screenshot_b64()
                 answer = await cognition.extract(html, ss)
                 print(f"\n[bw] -- Extracted --\n{answer}")
                 budget.record_page()
@@ -202,7 +212,7 @@ async def run_browser_session(
 
             await debt_engine.pay_debt(browser)
 
-            decision   = await cognition.decide(scene, current_url, archetype)
+            decision = await cognition.decide(scene, current_url, archetype)
             nav_action = decision.get("action", "scroll")
 
             if nav_action == "done":
@@ -210,7 +220,7 @@ async def run_browser_session(
                 break
 
             elif nav_action == "extract":
-                ss     = await browser.screenshot_b64()
+                ss = await browser.screenshot_b64()
                 answer = await cognition.extract(html, ss)
                 print(f"\n[bw] -- Extracted --\n{answer}")
                 budget.record_action()
@@ -219,7 +229,7 @@ async def run_browser_session(
 
             elif nav_action == "click":
                 target_text = decision.get("target_text", "")
-                matches     = scene.find(target_text)
+                matches = scene.find(target_text)
                 if matches:
                     print(f"[bw] Clicking: '{matches[0].text[:50]}'")
                     await browser.click_element(matches[0])
@@ -230,17 +240,21 @@ async def run_browser_session(
                         current_url = new_url
                 else:
                     print(f"[bw] Click target not found: '{target_text}' -- scrolling")
-                    await browser.scroll(400, float(params.get("scroll_velocity_px_s", 250)))
+                    await browser.scroll(
+                        400, float(params.get("scroll_velocity_px_s", 250))
+                    )
                     budget.record_action()
 
             elif nav_action == "scroll":
-                await browser.scroll(500, float(params.get("scroll_velocity_px_s", 250)))
+                await browser.scroll(
+                    500, float(params.get("scroll_velocity_px_s", 250))
+                )
                 budget.record_action()
 
             elif nav_action == "type":
                 target_text = decision.get("target_text", "")
-                value       = decision.get("value", "")
-                matches     = scene.find(target_text)
+                value = decision.get("value", "")
+                matches = scene.find(target_text)
                 if matches and value:
                     await browser.click_element(matches[0])
                     await asyncio.sleep(0.3)
@@ -270,10 +284,11 @@ async def run_browser_session(
 
 # ── Public entry point ────────────────────────────────────────────────────────
 
+
 async def search(
     url: str,
     goal: str,
-    persona_id: Optional[str] = None,
+    persona_id: str | None = None,
     *,
     headless: bool = DEFAULT_HEADLESS,
     verbose: bool = False,
@@ -297,12 +312,16 @@ async def search(
         SearchResult with `.answer`, `.success`, `.stage`, `.tokens_*`, etc.
     """
     if verbose:
-        return await _search_inner(url, goal, persona_id, headless, polite, use_common_crawl)
+        return await _search_inner(
+            url, goal, persona_id, headless, polite, use_common_crawl
+        )
 
     # Capture all the module's print() diagnostics instead of leaking to stdout.
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        res = await _search_inner(url, goal, persona_id, headless, polite, use_common_crawl)
+        res = await _search_inner(
+            url, goal, persona_id, headless, polite, use_common_crawl
+        )
     res.log = buf.getvalue()
     return res
 
@@ -310,17 +329,28 @@ async def search(
 async def _search_inner(
     url: str,
     goal: str,
-    persona_id: Optional[str],
+    persona_id: str | None,
     headless: bool,
     polite: bool,
     use_common_crawl: bool,
 ) -> SearchResult:
     t0 = time.monotonic()
 
-    def finish(answer: str, *, success: bool, stage: str, vendor: str,
-               eng: Optional[CognitionEngine] = None, error: str = "") -> SearchResult:
+    def finish(
+        answer: str,
+        *,
+        success: bool,
+        stage: str,
+        vendor: str,
+        eng: CognitionEngine | None = None,
+        error: str = "",
+    ) -> SearchResult:
         return SearchResult(
-            answer=answer, url=url, goal=goal, success=success, stage=stage,
+            answer=answer,
+            url=url,
+            goal=goal,
+            success=success,
+            stage=stage,
             vendor=vendor,
             tokens_in=eng.total_in if eng else 0,
             tokens_out=eng.total_out if eng else 0,
@@ -332,8 +362,7 @@ async def _search_inner(
     print("[bw] Browsewright -- Stack-Aware Contextual Engine")
     print(f"[bw] URL:  {url}")
     print(f"[bw] Goal: {goal}")
-    print(f"[bw] Mode: {'polite' if polite else 'aggressive'} | "
-          f"headless={headless}")
+    print(f"[bw] Mode: {'polite' if polite else 'aggressive'} | headless={headless}")
     print("[bw] " + "=" * 46)
 
     # Polite gate: robots.txt + per-host rate limit, before touching the network.
@@ -343,7 +372,9 @@ async def _search_inner(
             return finish(
                 f"Refused: {url} is disallowed by the site's robots.txt. "
                 f"Re-run with polite=False only if you have authorization.",
-                success=False, stage="blocked", vendor="none",
+                success=False,
+                stage="blocked",
+                vendor="none",
             )
         await rate_limit(url)
 
@@ -352,8 +383,13 @@ async def _search_inner(
             polite=polite, use_common_crawl=use_common_crawl
         ).run(url, goal)
     except Exception as exc:  # network/DNS failures in preflight
-        return finish("", success=False, stage="error", vendor="none",
-                      error=f"{type(exc).__name__}: {exc}")
+        return finish(
+            "",
+            success=False,
+            stage="error",
+            vendor="none",
+            error=f"{type(exc).__name__}: {exc}",
+        )
 
     mgr = PersonaManager()
 
@@ -362,8 +398,9 @@ async def _search_inner(
         print("\n[bw] [HIT] Shortcut: Common Crawl (zero browser, zero cost)")
         eng = CognitionEngine(mgr.get_or_create(persona_id), goal)
         answer = await eng.extract(pf.data, "")
-        return finish(answer, success=True, stage="common_crawl",
-                      vendor=pf.vendor, eng=eng)
+        return finish(
+            answer, success=True, stage="common_crawl", vendor=pf.vendor, eng=eng
+        )
 
     # Stage 2 hit -- open API
     if pf.shortcut_type == "api" and pf.api_endpoint:
@@ -376,8 +413,7 @@ async def _search_inner(
                     body = await r.text()
             eng = CognitionEngine(mgr.get_or_create(persona_id), goal)
             answer = await eng.extract(body, "")
-            return finish(answer, success=True, stage="api",
-                          vendor=pf.vendor, eng=eng)
+            return finish(answer, success=True, stage="api", vendor=pf.vendor, eng=eng)
         except (aiohttp.ClientError, OSError) as exc:
             print(f"[bw] API fetch failed: {exc} -- falling through to browser")
 
@@ -385,12 +421,22 @@ async def _search_inner(
     print(f"\n[bw] Full browser session required (vendor: {pf.vendor})")
     try:
         answer, eng = await run_browser_session(
-            url=url, goal=goal, vendor=pf.vendor, origin_ip=pf.origin_ip,
-            persona_id=persona_id, headless=headless,
+            url=url,
+            goal=goal,
+            vendor=pf.vendor,
+            origin_ip=pf.origin_ip,
+            persona_id=persona_id,
+            headless=headless,
         )
     except Exception as exc:
-        return finish("", success=False, stage="error", vendor=pf.vendor,
-                      error=f"{type(exc).__name__}: {exc}")
+        return finish(
+            "",
+            success=False,
+            stage="error",
+            vendor=pf.vendor,
+            error=f"{type(exc).__name__}: {exc}",
+        )
 
-    return finish(answer, success=bool(answer), stage="browser",
-                  vendor=pf.vendor, eng=eng)
+    return finish(
+        answer, success=bool(answer), stage="browser", vendor=pf.vendor, eng=eng
+    )

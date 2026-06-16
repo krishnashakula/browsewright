@@ -7,13 +7,13 @@ Immune System:  Monitors responses for detection signals.
 Budget Manager: Per-vendor action/page limits (tighter in bot-majority 2026 world).
                 Dynamic risk multiplier decremented on detection signals.
 """
+
 from __future__ import annotations
 
 import asyncio
 import random
 import time
 from dataclasses import dataclass, field
-from typing import Optional
 
 from .config import (
     DETECTION_BODY_KEYWORDS,
@@ -22,18 +22,19 @@ from .config import (
     VENDOR_BUDGETS,
 )
 
-
 # ── Detection event ───────────────────────────────────────────────────────────
+
 
 @dataclass
 class DetectionEvent:
     ts: float
-    signal_type: str   # "status_code" | "redirect" | "body_keyword" | "latency_spike"
+    signal_type: str  # "status_code" | "redirect" | "body_keyword" | "latency_spike"
     detail: str
     vendor: str
 
 
 # ── Session Budget ─────────────────────────────────────────────────────────────
+
 
 @dataclass
 class SessionBudget:
@@ -46,7 +47,7 @@ class SessionBudget:
     _action_log: list[float] = field(default_factory=list, init=False, repr=False)
 
     @classmethod
-    def for_vendor(cls, vendor: str) -> "SessionBudget":
+    def for_vendor(cls, vendor: str) -> SessionBudget:
         cfg = VENDOR_BUDGETS.get(vendor, VENDOR_BUDGETS["none"])
         return cls(
             vendor=vendor,
@@ -88,66 +89,76 @@ class SessionBudget:
 
 # ── Immune System ─────────────────────────────────────────────────────────────
 
-class ImmuneSystem:
 
+class ImmuneSystem:
     def __init__(self):
         self._events: list[DetectionEvent] = []
-        self._consecutive: int = 0     # consecutive anomalies without clean response
+        self._consecutive: int = 0  # consecutive anomalies without clean response
 
     # ── Signal checkers ───────────────────────────────────────────────────────
 
-    def check_status(self, status: int, vendor: str) -> Optional[DetectionEvent]:
+    def check_status(self, status: int, vendor: str) -> DetectionEvent | None:
         if status in DETECTION_STATUS_CODES:
-            return self._log(DetectionEvent(
-                ts=time.monotonic(),
-                signal_type="status_code",
-                detail=str(status),
-                vendor=vendor,
-            ))
+            return self._log(
+                DetectionEvent(
+                    ts=time.monotonic(),
+                    signal_type="status_code",
+                    detail=str(status),
+                    vendor=vendor,
+                )
+            )
         self._consecutive = 0
         return None
 
-    def check_url(self, url: str, vendor: str) -> Optional[DetectionEvent]:
+    def check_url(self, url: str, vendor: str) -> DetectionEvent | None:
         url_lower = url.lower()
         for kw in DETECTION_REDIRECT_KEYWORDS:
             if kw in url_lower:
-                return self._log(DetectionEvent(
-                    ts=time.monotonic(),
-                    signal_type="redirect",
-                    detail=kw,
-                    vendor=vendor,
-                ))
+                return self._log(
+                    DetectionEvent(
+                        ts=time.monotonic(),
+                        signal_type="redirect",
+                        detail=kw,
+                        vendor=vendor,
+                    )
+                )
         self._consecutive = 0
         return None
 
-    def check_body(self, body: str, vendor: str) -> Optional[DetectionEvent]:
+    def check_body(self, body: str, vendor: str) -> DetectionEvent | None:
         body_lower = body[:4000].lower()
         for kw in DETECTION_BODY_KEYWORDS:
             if kw in body_lower:
-                return self._log(DetectionEvent(
-                    ts=time.monotonic(),
-                    signal_type="body_keyword",
-                    detail=kw,
-                    vendor=vendor,
-                ))
+                return self._log(
+                    DetectionEvent(
+                        ts=time.monotonic(),
+                        signal_type="body_keyword",
+                        detail=kw,
+                        vendor=vendor,
+                    )
+                )
         self._consecutive = 0
         return None
 
-    def check_latency(self, elapsed_s: float, vendor: str) -> Optional[DetectionEvent]:
+    def check_latency(self, elapsed_s: float, vendor: str) -> DetectionEvent | None:
         if elapsed_s > 4.0:
-            return self._log(DetectionEvent(
-                ts=time.monotonic(),
-                signal_type="latency_spike",
-                detail=f"{elapsed_s:.1f}s",
-                vendor=vendor,
-            ))
+            return self._log(
+                DetectionEvent(
+                    ts=time.monotonic(),
+                    signal_type="latency_spike",
+                    detail=f"{elapsed_s:.1f}s",
+                    vendor=vendor,
+                )
+            )
         return None
 
     def _log(self, event: DetectionEvent) -> DetectionEvent:
         self._events.append(event)
         self._consecutive += 1
-        print(f"[immune] WARN signal={event.signal_type} detail={event.detail} "
-              f"vendor={event.vendor} consecutive={self._consecutive}")
+        print(
+            f"[immune] WARN signal={event.signal_type} detail={event.detail} "
+            f"vendor={event.vendor} consecutive={self._consecutive}"
+        )
         return event
 
     # ── Response behaviors ────────────────────────────────────────────────────
@@ -206,7 +217,9 @@ class ImmuneSystem:
 
     async def _tab_switch_simulation(self) -> None:
         """Latency spike noted — skip extra pause, visual recovery handles it."""
-        print("[immune] Latency spike — skipping extra wait, visual recovery will check page")
+        print(
+            "[immune] Latency spike — skipping extra wait, visual recovery will check page"
+        )
 
     # ── Scan a full page response ─────────────────────────────────────────────
 
@@ -217,7 +230,7 @@ class ImmuneSystem:
         body: str,
         elapsed_s: float,
         vendor: str,
-    ) -> Optional[DetectionEvent]:
+    ) -> DetectionEvent | None:
         """Run all checks; return first signal found (or None)."""
         return (
             self.check_status(status, vendor)

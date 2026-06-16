@@ -48,3 +48,14 @@ Issues = "https://github.com/krishnashakula/browsewright/issues"
 
 [tool.setuptools]
 packages = ["browsewright"]
+
+[tool.ruff]
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "W"]
+ignore = ["E501"]  # long prompt strings / config tables are intentional
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

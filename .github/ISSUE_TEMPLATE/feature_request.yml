@@ -1,0 +1,29 @@
+name: 💡 Feature / task request
+description: A new pre-flight vendor, a new bw-task, a provider backend, etc.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you build with it?
+      description: The use case first — what are you trying to accomplish?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed behavior
+      description: How should `bw` / `bw-tasks` behave? CLI shape, output, etc.
+    validations:
+      required: false
+  - type: checkboxes
+    id: area
+    attributes:
+      label: Area
+      options:
+        - label: Pre-flight pipeline (API/archive/classifier)
+        - label: Browser / motor layer
+        - label: A new bw-task
+        - label: Provider backend (local model, non-Anthropic)
+        - label: MCP server
+        - label: Other

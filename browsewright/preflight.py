@@ -7,6 +7,7 @@ Stage 2 — API Discovery    : probe for undocumented endpoints (GraphQL, Next.j
 Stage 3 — Origin IP Finder : bypass Cloudflare entirely if origin is exposed
 Stage 4 — Stack Classifier : identify vendor so the right countermeasure profile is used
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -16,7 +17,6 @@ import socket
 import urllib.parse
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional
 
 import aiohttp
 
@@ -36,19 +36,25 @@ class PreflightResult:
     url: str
     domain: str
     shortcut: bool = False
-    shortcut_type: Optional[str] = None   # "common_crawl" | "api" | "origin_direct"
-    data: Optional[str] = None            # raw HTML or API JSON
+    shortcut_type: str | None = None  # "common_crawl" | "api" | "origin_direct"
+    data: str | None = None  # raw HTML or API JSON
     vendor: str = "none"
-    origin_ip: Optional[str] = None
-    api_endpoint: Optional[str] = None
+    origin_ip: str | None = None
+    api_endpoint: str | None = None
     meta: dict = field(default_factory=dict)
 
 
 class PreflightPipeline:
-
     SUBDOMAINS_TO_PROBE = [
-        "direct", "origin", "mail", "ftp", "cpanel",
-        "webmail", "server", "host", "backend",
+        "direct",
+        "origin",
+        "mail",
+        "ftp",
+        "cpanel",
+        "webmail",
+        "server",
+        "host",
+        "backend",
     ]
 
     def __init__(self, polite: bool = True, use_common_crawl: bool = False):
@@ -61,7 +67,7 @@ class PreflightPipeline:
 
     async def run(self, url: str, goal: str) -> PreflightResult:
         parsed = urllib.parse.urlparse(url)
-        domain = parsed.netloc.lstrip("www.")
+        domain = parsed.netloc.removeprefix("www.")
         result = PreflightResult(url=url, domain=domain)
 
         print(f"[preflight] -- {domain} --")
@@ -95,7 +101,9 @@ class PreflightPipeline:
         else:
             origin = await self._find_origin_ip(domain)
             if origin:
-                print(f"[preflight] [HIT] Stage 3 -- origin IP: {origin} (Cloudflare bypassed)")
+                print(
+                    f"[preflight] [HIT] Stage 3 -- origin IP: {origin} (Cloudflare bypassed)"
+                )
                 result.origin_ip = origin
             else:
                 print("[preflight] [miss] Stage 3 -- origin IP hidden")
@@ -109,13 +117,15 @@ class PreflightPipeline:
 
     # ── Stage 1: Common Crawl ────────────────────────────────────────────────
 
-    async def _common_crawl(self, url: str) -> Optional[str]:
+    async def _common_crawl(self, url: str) -> str | None:
         try:
             encoded = urllib.parse.quote_plus(url)
             idx_url = f"{CC_INDEX_URL}?url={encoded}&output=json&limit=1"
 
             async with aiohttp.ClientSession() as session:
-                async with session.get(idx_url, timeout=aiohttp.ClientTimeout(total=8)) as r:
+                async with session.get(
+                    idx_url, timeout=aiohttp.ClientTimeout(total=8)
+                ) as r:
                     if r.status != 200:
                         return None
                     text = await r.text()
@@ -129,7 +139,9 @@ class PreflightPipeline:
             ts = record.get("timestamp", "")
             if ts:
                 try:
-                    crawl_dt = datetime.strptime(ts, "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
+                    crawl_dt = datetime.strptime(ts, "%Y%m%d%H%M%S").replace(
+                        tzinfo=timezone.utc
+                    )
                     age = (datetime.now(timezone.utc) - crawl_dt).days
                     if age > CC_MAX_AGE_DAYS:
                         return None
@@ -137,18 +149,17 @@ class PreflightPipeline:
                     pass
 
             filename = record.get("filename")
-            offset   = int(record.get("offset", 0))
-            length   = int(record.get("length", 0))
+            offset = int(record.get("offset", 0))
+            length = int(record.get("length", 0))
             if not filename or length == 0:
                 return None
 
-            s3_url  = f"{CC_DATA_BASE}/{filename}"
+            s3_url = f"{CC_DATA_BASE}/{filename}"
             headers = {"Range": f"bytes={offset}-{offset + length - 1}"}
 
             async with aiohttp.ClientSession() as session:
                 async with session.get(
-                    s3_url, headers=headers,
-                    timeout=aiohttp.ClientTimeout(total=15)
+                    s3_url, headers=headers, timeout=aiohttp.ClientTimeout(total=15)
                 ) as r:
                     if r.status not in (200, 206):
                         return None
@@ -168,19 +179,20 @@ class PreflightPipeline:
 
     # ── Stage 2: API Discovery ───────────────────────────────────────────────
 
-    async def _discover_api(self, scheme: str, domain: str) -> Optional[str]:
+    async def _discover_api(self, scheme: str, domain: str) -> str | None:
         base = f"{scheme}://{domain}"
         headers = {
             "Accept": "application/json, application/xml, application/rss+xml, */*",
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         }
 
-        async def probe(path: str) -> Optional[str]:
+        async def probe(path: str) -> str | None:
             url = f"{base}{path}"
             try:
                 async with aiohttp.ClientSession() as s:
                     async with s.get(
-                        url, headers=headers,
+                        url,
+                        headers=headers,
                         timeout=aiohttp.ClientTimeout(total=5),
                         allow_redirects=True,
                     ) as r:
@@ -191,27 +203,15 @@ class PreflightPipeline:
                             return None
                         # Read a small snippet to reject structural-only files.
                         # Sitemaps contain only URLs — no extractable content.
-                        snippet = (await r.content.read(512)).decode("utf-8", errors="replace")
+                        snippet = (await r.content.read(512)).decode(
+                            "utf-8", errors="replace"
+                        )
                         if any(tag in snippet for tag in ("<sitemapindex", "<urlset")):
                             return None
                         return str(r.url)
             except Exception:
                 pass
             return None
-
-        # Check robots.txt for API hints first
-        hints_found = False
-        try:
-            async with aiohttp.ClientSession() as s:
-                async with s.get(
-                    f"{base}/robots.txt",
-                    timeout=aiohttp.ClientTimeout(total=4)
-                ) as r:
-                    robots = await r.text()
-                    if any(kw in robots.lower() for kw in ("api", "json", "graphql")):
-                        hints_found = True
-        except Exception:
-            pass
 
         # Probe paths (parallel)
         tasks = [probe(p) for p in API_PROBE_PATHS]
@@ -225,11 +225,11 @@ class PreflightPipeline:
 
     # ── Stage 3: Origin IP Finder ────────────────────────────────────────────
 
-    async def _find_origin_ip(self, domain: str) -> Optional[str]:
+    async def _find_origin_ip(self, domain: str) -> str | None:
         def is_cloudflare(ip: str) -> bool:
             return any(ip.startswith(pfx) for pfx in CF_IP_PREFIXES)
 
-        def resolve(host: str) -> Optional[str]:
+        def resolve(host: str) -> str | None:
             try:
                 ip = socket.gethostbyname(host)
                 return None if is_cloudflare(ip) else ip
@@ -271,7 +271,9 @@ class PreflightPipeline:
                         for cert in certs[:30]:
                             name = cert.get("name_value", "")
                             # Look for IPs in SANs
-                            ips = re.findall(r"\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b", name)
+                            ips = re.findall(
+                                r"\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b", name
+                            )
                             for ip in ips:
                                 if not is_cloudflare(ip):
                                     return ip
@@ -282,13 +284,8 @@ class PreflightPipeline:
 
     # ── Stage 4: Stack Classifier ────────────────────────────────────────────
 
-    async def _classify(self, url: str, origin_ip: Optional[str] = None) -> str:
+    async def _classify(self, url: str, origin_ip: str | None = None) -> str:
         # If we have origin IP, Cloudflare is bypassed — but still classify for other vendors
-        target = url
-        if origin_ip:
-            parsed = urllib.parse.urlparse(url)
-            target = url.replace(parsed.netloc, origin_ip, 1)
-
         headers_req = {
             "User-Agent": (
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -322,7 +319,11 @@ class PreflightPipeline:
                             or "bot_score" in body
                             or status in (403, 503)
                         )
-                        return "cloudflare_enterprise" if enterprise_signals else "cloudflare_free"
+                        return (
+                            "cloudflare_enterprise"
+                            if enterprise_signals
+                            else "cloudflare_free"
+                        )
                     return vendor
 
             # Body-based vendor detection

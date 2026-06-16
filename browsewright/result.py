@@ -4,6 +4,7 @@ Browsewright — Structured result object returned by search().
 Kept in its own module to avoid circular imports (main, cli, server, and
 batch_test all import it without pulling in the heavy browser/LLM stack).
 """
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field

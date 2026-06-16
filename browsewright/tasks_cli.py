@@ -10,6 +10,7 @@ Browsewright — task CLI. One command per product use case.
 Add --json to print raw JSON, --out FILE to save it, --no-headless to watch.
 Also runnable as:  python -m browsewright.tasks_cli ...
 """
+
 from __future__ import annotations
 
 import argparse
@@ -20,8 +21,8 @@ import json
 import sys
 from pathlib import Path
 
-from ._platform import suppress_pipe_errors
 from . import tasks
+from ._platform import suppress_pipe_errors
 from .notify import to_json_file
 
 
@@ -65,22 +66,31 @@ def _output(args, title: str, data: dict) -> None:
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--slack", help="Slack incoming-webhook URL for alerts")
     p.add_argument("--no-headless", action="store_true", help="Show the browser")
-    p.add_argument("--aggressive", action="store_true",
-                   help="Disable polite mode (authorized testing only)")
+    p.add_argument(
+        "--aggressive",
+        action="store_true",
+        help="Disable polite mode (authorized testing only)",
+    )
     p.add_argument("--json", action="store_true", help="Print raw JSON")
     p.add_argument("--out", help="Write the result JSON to this file")
-    p.add_argument("--verbose", action="store_true",
-                   help="Show pre-flight/browser logs (default: hidden)")
+    p.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Show pre-flight/browser logs (default: hidden)",
+    )
 
 
 def main() -> None:
     suppress_pipe_errors()
 
-    parser = argparse.ArgumentParser(prog="bw-tasks",
-                                     description="Browsewright product tasks")
+    parser = argparse.ArgumentParser(
+        prog="bw-tasks", description="Browsewright product tasks"
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_en = sub.add_parser("enrich", help="Task 2: company URL -> CRM fields + email line")
+    p_en = sub.add_parser(
+        "enrich", help="Task 2: company URL -> CRM fields + email line"
+    )
     p_en.add_argument("url")
     _common(p_en)
 
@@ -92,7 +102,9 @@ def main() -> None:
     p_tr.add_argument("url")
     _common(p_tr)
 
-    p_br = sub.add_parser("brand", help="Task 5: brand mentions + sentiment across sources")
+    p_br = sub.add_parser(
+        "brand", help="Task 5: brand mentions + sentiment across sources"
+    )
     p_br.add_argument("brand")
     p_br.add_argument("sources", nargs="+", help="One or more source URLs")
     _common(p_br)
@@ -114,18 +126,25 @@ def main() -> None:
         _output(args, "Lead Enrichment", data)
 
     elif args.cmd == "watch":
-        data = _run(tasks.competitor_watch(
-            args.url, slack_webhook=args.slack, **fetch_kw), verbose)
+        data = _run(
+            tasks.competitor_watch(args.url, slack_webhook=args.slack, **fetch_kw),
+            verbose,
+        )
         _output(args, "Competitor Watch", data)
 
     elif args.cmd == "track":
-        data = _run(tasks.track_price(
-            args.url, slack_webhook=args.slack, **fetch_kw), verbose)
+        data = _run(
+            tasks.track_price(args.url, slack_webhook=args.slack, **fetch_kw), verbose
+        )
         _output(args, "Price Tracker", data)
 
     elif args.cmd == "brand":
-        data = _run(tasks.brand_monitor(
-            args.brand, args.sources, slack_webhook=args.slack, **fetch_kw), verbose)
+        data = _run(
+            tasks.brand_monitor(
+                args.brand, args.sources, slack_webhook=args.slack, **fetch_kw
+            ),
+            verbose,
+        )
         _output(args, "Brand Monitor", data)
 
     elif args.cmd == "form":
@@ -134,9 +153,16 @@ def main() -> None:
             print(f"Profile file not found: {profile_path}")
             sys.exit(1)
         profile = json.loads(profile_path.read_text(encoding="utf-8"))
-        data = _run(tasks.fill_form(
-            args.url, profile, submit=not args.no_submit,
-            headless=headless, polite=polite), verbose)
+        data = _run(
+            tasks.fill_form(
+                args.url,
+                profile,
+                submit=not args.no_submit,
+                headless=headless,
+                polite=polite,
+            ),
+            verbose,
+        )
         _output(args, "Form Fill", data)
 
 
