@@ -18,6 +18,7 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
+    "Typing :: Typed",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Topic :: Internet :: WWW/HTTP :: Browsers",
@@ -48,6 +49,9 @@ Issues = "https://github.com/krishnashakula/browsewright/issues"
 
 [tool.setuptools]
 packages = ["browsewright"]
+
+[tool.setuptools.package-data]
+browsewright = [".env.example", "py.typed"]
 
 [tool.ruff]
 target-version = "py310"
