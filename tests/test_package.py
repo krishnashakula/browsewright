@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import importlib
+import sys
+
+import pytest
 
 import browsewright
 
@@ -38,3 +41,14 @@ def test_entry_point_modules_import() -> None:
         "browsewright.server",
     ):
         importlib.import_module(mod)
+
+
+def test_bw_version_flag_prints_and_exits(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    cli = importlib.import_module("browsewright.cli")
+    monkeypatch.setattr(sys, "argv", ["bw", "--version"])
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+
+    assert exc.value.code == 0
+    assert capsys.readouterr().out.strip() == f"browsewright {browsewright.__version__}"

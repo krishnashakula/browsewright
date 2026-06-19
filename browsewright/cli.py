@@ -17,6 +17,7 @@ import asyncio
 import datetime
 import sys
 
+from . import __version__
 from ._platform import suppress_pipe_errors
 from .config import DEFAULT_USE_COMMON_CRAWL
 from .main import search
@@ -37,6 +38,11 @@ Examples:
   bw "https://example.com" "CEO name" --persona abc123
   bw --list-personas
         """,
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"browsewright {__version__}",
     )
     parser.add_argument("url", nargs="?", help="Target URL")
     parser.add_argument("goal", nargs="?", help="What to find or extract")
